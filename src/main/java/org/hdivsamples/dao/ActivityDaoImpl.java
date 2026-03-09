@@ -17,9 +17,10 @@ public class ActivityDaoImpl implements ActivityDao {
 
 	@Override
 	public List<Transaction> findTransactionsByCashAccountNumber(final String number) {
-		String sql = "SELECT * FROM transaction WHERE number = '" + number + "'";
+		// Use parameterized query to prevent SQL injection
+		String sql = "SELECT * FROM transaction WHERE number = ?";
 
-		List<Transaction> customers = jdbcTemplate.query(sql, BeanPropertyRowMapper.newInstance(Transaction.class));
+		List<Transaction> customers = jdbcTemplate.query(sql, BeanPropertyRowMapper.newInstance(Transaction.class), number);
 		return customers;
 	}
 

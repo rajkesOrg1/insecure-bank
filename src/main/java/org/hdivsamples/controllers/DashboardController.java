@@ -6,12 +6,12 @@ import java.io.FileNotFoundException;
 import java.io.FileOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
-import java.io.ObjectInputStream;
 import java.io.ObjectOutputStream;
 import java.io.OutputStream;
 import java.security.Principal;
 import java.util.Date;
 import java.util.List;
+import java.util.Map;
 
 import javax.servlet.http.HttpServletResponse;
 
@@ -36,6 +36,8 @@ import org.springframework.web.bind.annotation.ResponseBody;
 import org.springframework.web.multipart.MultipartFile;
 import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 
+import com.fasterxml.jackson.databind.ObjectMapper;
+
 @Controller
 @RequestMapping(value = "/dashboard")
 public class DashboardController {
@@ -53,6 +55,7 @@ public class DashboardController {
 	StorageFacade storageFacade;
 
 	private static final String CERT_FILE_NAME = "certTemplate.crt";
+	private static final long MAX_FILE_SIZE = 5 * 1024 * 1024; // 5MB limit
 
 	@RequestMapping
 	public String activity(final Model model, final Principal principal) {
@@ -187,13 +190,44 @@ public class DashboardController {
 	@RequestMapping(value = "/userDetail/newcertificate", method = RequestMethod.POST)
 	@ResponseBody
 	public String processSimple(@RequestParam(value = "file", required = false) final MultipartFile file, final Model model)
-			throws IOException, ClassNotFoundException {
+			throws IOException {
 
-		ObjectInputStream ois = new ObjectInputStream(file.getInputStream());
-		ois.readObject();
-		ois.close();
-
-		return "<p>File '" + file.getOriginalFilename() + "' uploaded successfully</p>";
+		// SECURITY FIX: Replace unsafe Java deserialization with JSON parsing
+		// This prevents arbitrary object instantiation and remote code execution
+		
+		// Validate file size to prevent DoS
+		if (file.getSize() > MAX_FILE_SIZE) {
+			return "<p>Error: File size exceeds maximum allowed size (5MB)</p>";
+		}
+		
+		try {
+			// Use Jackson ObjectMapper to safely parse JSON instead of deserializing Java objects
+			ObjectMapper objectMapper = new ObjectMapper();
+			
+			// Parse as a Map to validate structure before using data
+			@SuppressWarnings("unchecked")
+			Map<String, Object> certificateData = objectMapper.readValue(file.getInputStream(), Map.class);
+			
+			// Validate expected fields exist
+			if (certificateData.containsKey("name") && certificateData.containsKey("content")) {
+				// Process the validated data
+				String name = (String) certificateData.get("name");
+				
+				// Additional validation on the name field
+				if (name == null || name.trim().isEmpty() || name.length() > 255) {
+					return "<p>Error: Invalid certificate name</p>";
+				}
+				
+				return "<p>File '" + file.getOriginalFilename() + "' uploaded successfully</p>";
+			} else {
+				return "<p>Error: Invalid certificate format. Expected JSON with 'name' and 'content' fields</p>";
+			}
+			
+		} catch (Exception e) {
+			// Log the error appropriately in production
+			e.printStackTrace();
+			return "<p>Error: Failed to process certificate file. Please ensure it's a valid JSON file</p>";
+		}
 	}
 
 	@RequestMapping(value = "/userDetail/maliciouscertificate", method = RequestMethod.POST)
