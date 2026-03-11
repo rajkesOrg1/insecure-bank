@@ -34,6 +34,7 @@ import org.springframework.web.bind.annotation.RequestParam;
 public class TransferController {
 
 	private static final String PENDING_TRANSFER = "PENDING_TRANSFER";
+	private static final String ACCOUNT_TYPE = "ACCOUNT_TYPE";
 
 	@Autowired
 	CashAccountDao cashaccountDao;
@@ -45,7 +46,7 @@ public class TransferController {
 	TransfersFacade transfersFacade;
 
 	@RequestMapping
-	public String newTransferForm(final Model model, final Principal principal, final HttpServletResponse response) {
+	public String newTransferForm(final Model model, final Principal principal, final HttpServletResponse response, final HttpSession session) {
 		List<CashAccount> cashAccounts = cashaccountDao.findCashAccountsByUsername(principal.getName());
 
 		Account account = accountDao.findUsersByUsername(principal.getName()).get(0);
@@ -59,21 +60,27 @@ public class TransferController {
 		model.addAttribute("cashAccounts", cashAccounts);
 		model.addAttribute("account", account);
 
-		response.addCookie(new Cookie("accountType", AccountType.PERSONAL));
+		// Security Fix: Store accountType in session instead of cookie to avoid exposing sensitive data
+		session.setAttribute(ACCOUNT_TYPE, AccountType.PERSONAL);
 
 		return "newTransfer";
 	}
 
 	@RequestMapping(method = RequestMethod.POST)
 	public String transfer(@Valid @ModelAttribute final Transfer transfer, final BindingResult bindingResult, final Model model,
-			final Principal principal, @CookieValue(value = "accountType", defaultValue = AccountType.PERSONAL) final String accountType,
-			final HttpSession session, final HttpServletResponse response) {
+			final Principal principal, final HttpSession session, final HttpServletResponse response) {
 
 		long init = System.currentTimeMillis();
 
+		// Security Fix: Retrieve accountType from session instead of cookie
+		String accountType = (String) session.getAttribute(ACCOUNT_TYPE);
+		if (accountType == null) {
+			accountType = AccountType.PERSONAL;
+		}
+
 		String result;
 		if (bindingResult.hasErrors()) {
-			result = newTransferForm(model, principal, response);
+			result = newTransferForm(model, principal, response, session);
 		}
 		else {
 			result = AccountType.PERSONAL.equals(accountType) ? transferCheck(transfer, model, session, principal)
@@ -138,12 +145,17 @@ public class TransferController {
 
 	@RequestMapping(value = "/confirm", method = RequestMethod.POST)
 	public String transferCheck(final OperationConfirm operationConfirm, final BindingResult bindingResult, final Model model,
-			final Principal principal, @CookieValue(value = "accountType", defaultValue = AccountType.PERSONAL) final String accountType,
-			final HttpSession session, @RequestParam(name = "confirmationValue", required = false) final Integer confirmationValue) {
+			final Principal principal, final HttpSession session, @RequestParam(name = "confirmationValue", required = false) final Integer confirmationValue) {
 
 		long init = System.currentTimeMillis();
 
 		String result;
+
+		// Security Fix: Retrieve accountType from session instead of cookie
+		String accountType = (String) session.getAttribute(ACCOUNT_TYPE);
+		if (accountType == null) {
+			accountType = AccountType.PERSONAL;
+		}
 
 		Transfer transfer = (Transfer) session.getAttribute(PENDING_TRANSFER);
 		session.removeAttribute(PENDING_TRANSFER);
