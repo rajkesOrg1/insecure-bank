@@ -18,7 +18,8 @@ public class AccountDaoImpl implements AccountDao {
 	@Override
 	public List<Account> findUsersByUsernameAndPassword(final String username, final String password) {
 
-		String str = "select * from account where username='" + username + "' AND password='" + password + "'";
+		// Use parameterized query to prevent SQL injection
+		String str = "select * from account where username=? AND password=?";
 
 		RowMapper<Account> rowMapper = new RowMapper<Account>() {
 			@Override
@@ -27,12 +28,13 @@ public class AccountDaoImpl implements AccountDao {
 				localAccount.setUsername(paramResultSet.getString("username"));
 				localAccount.setName(paramResultSet.getString("name"));
 				localAccount.setSurname(paramResultSet.getString("surname"));
-				localAccount.setPassword(paramResultSet.getString("password"));
+				// Security Fix: Do not retrieve or expose password field to prevent sensitive data leak
+				// localAccount.setPassword(paramResultSet.getString("password"));
 				return localAccount;
 			}
 		};
 
-		return jdbcTemplate.query(str, rowMapper);
+		return jdbcTemplate.query(str, new Object[] { username, password }, rowMapper);
 	}
 
 	@Override
@@ -47,7 +49,8 @@ public class AccountDaoImpl implements AccountDao {
 				localAccount.setUsername(paramResultSet.getString("username"));
 				localAccount.setName(paramResultSet.getString("name"));
 				localAccount.setSurname(paramResultSet.getString("surname"));
-				localAccount.setPassword(paramResultSet.getString("password"));
+				// Security Fix: Do not retrieve or expose password field to prevent sensitive data leak
+				// localAccount.setPassword(paramResultSet.getString("password"));
 				return localAccount;
 			}
 		};
@@ -57,9 +60,10 @@ public class AccountDaoImpl implements AccountDao {
 
 	@Override
 	public String findAccountNameByUsername(final String username) {
-		String str = "select name from account where username='" + username + "' LIMIT 1";
+		// Use parameterized query to prevent SQL injection
+		String str = "select name from account where username=? LIMIT 1";
 
-		return jdbcTemplate.queryForObject(str, String.class);
+		return jdbcTemplate.queryForObject(str, new Object[] { username }, String.class);
 	}
 
 	@Override
@@ -74,7 +78,8 @@ public class AccountDaoImpl implements AccountDao {
 				localAccount.setUsername(paramResultSet.getString("username"));
 				localAccount.setName(paramResultSet.getString("name"));
 				localAccount.setSurname(paramResultSet.getString("surname"));
-				localAccount.setPassword(paramResultSet.getString("password"));
+				// Security Fix: Do not retrieve or expose password field to prevent sensitive data leak
+				// localAccount.setPassword(paramResultSet.getString("password"));
 				return localAccount;
 			}
 		};
